@@ -14,6 +14,7 @@ public:
     int getId() const { return id; }
     int getCheckInTime() const { return checkIn; }
     int getFinishTime() const { return ft; }
+    int getNumItems() const { return requestedItems; }     // items in the cart (used by the UIs)
     void startService(int start, int counter, int accepted, int serviceTime) {
         wt = start - checkIn; st = serviceTime; ft = checkIn + wt + st;
         counterNo = counter; acceptedItems = accepted; state = IN_SERVICE; }

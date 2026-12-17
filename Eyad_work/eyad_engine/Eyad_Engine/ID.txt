@@ -1,0 +1,9 @@
+CIE 205 - Fall 2026 - Supermarket Rush - Team 16
+
+Name                         ID          Email
+Ahmed Hussien Shahin         202505295   s-ahmed.shaheen@zewailcity.edu.eg
+Kareem Mohamed Fathy Aly     202505066   <FILL IN: email>
+Eyad Gamal Eldin Fahmy       202506070   <FILL IN: email>
+Ahmed Mostafa                202505603   <FILL IN: email>
+Esmail Mohamed               202400703   <FILL IN: email>
+Mohamed Khattab              202400486   <FILL IN: email>

@@ -1,114 +1,77 @@
-// Test driver for Eyad's engine. Reads the input file format of the spec, runs the Simulator
-// and prints the customer lines (FT ID CT WT ST ITEMS TOTAL STATUS) sorted by FT, items, ID.
-// Uses the stand-in classes in ../stubs. Not part of the project.
-#include <fstream>
-#include <iostream>
-#include <string>
-#include "Config.h"
-#include "Counter.h"
-#include "Simulator.h"
-#include "Customer.h"
-#include "Inventory.h"
-#include "TransactionManager.h"
-#include "CheckoutQueues.h"
-#include "EventList.h"
+// test_engine.cpp -- TEST MAIN (not part of the project; Shahin's main.cpp replaces it).
+// One program, three ways to run the same simulation:
+//   1) Engine test : prints the customer lines (compare with the .expected files)
+//   2) Console UI  : Silent / Interactive mode (Esmail T21)
+//   3) GUI         : CMU graphics window (Esmail B1) -- only if USE_GUI is defined in GuiConfig.h
+#include "GuiConfig.h"
+#include "LeakCheck.h"
+#include "TestHarness.h"
+#include "ConsoleUI.h"
+#include "Cleanup.h"
+#ifdef USE_GUI
+#include "GuiUI.h"
+#endif
 
-struct World { Inventory* inv; CheckoutQueues* q; TransactionManager* tm; Customer* byId[100]; };
-
-class GenericEvent : public Event {
-    World& w; char code; int a, b, c; Customer* cust;
-public:
-    GenericEvent(World& w, char code, int ts, int a, int b, int c, Customer* cu) : Event(ts), w(w), code(code), a(a), b(b), c(c), cust(cu) {}
-    void execute() {
-        switch (code) {
-        case 'C': w.q->join(cust); break;
-        case 'L': if (w.byId[a]) w.q->leave(w.byId[a]); break;
-        case 'U': if (w.byId[a]) w.q->urgent(w.byId[a]); break;
-        case 'A': w.inv->add(a, b, c); break;
-        case 'R': w.inv->restock(a, b); break;
-        case 'M': w.inv->update(a, b, c); break;
-        case 'Z': w.tm->undoLast(); break;
-        default: break;               // D, F, G, O are not needed by these tests
-        }
-    }
-};
-
-int main(int argc, char** argv) 
+static void printCustomerLines(TestWorld& w, const Simulator& sim)
 {
-    // File name: from the command line if given, otherwise ask (Enter = t1_sample.txt).
-    // The file is looked for in the program's working directory (the project folder in Visual Studio).
-    std::string path = "t1_sample.txt";
-    if (argc > 1) path = argv[1];
+    Customer* done[300]; int nd = 0;
+    for (int i = 0; i < w.customers.size(); ++i) if (w.customers.at(i)->state == DONE) done[nd++] = w.customers.at(i);
+    for (int i = 1; i < nd; ++i) { Customer* x = done[i]; int j = i - 1;
+        while (j >= 0 && (done[j]->ft > x->ft || (done[j]->ft == x->ft && (done[j]->acceptedItems > x->acceptedItems ||
+              (done[j]->acceptedItems == x->acceptedItems && done[j]->id > x->id))))) { done[j + 1] = done[j]; --j; }
+        done[j + 1] = x; }
+    for (int i = 0; i < nd; ++i) { Customer* c = done[i];
+        std::cout << c->ft << " " << c->id << " " << c->checkIn << " " << c->wt << " " << c->st << " "
+                  << c->acceptedItems << " " << c->total << " " << (c->undone ? "UNDONE" : "OK") << "\n"; }
+    std::cout << "served=" << sim.getDoneCount() << " unserved=" << sim.getUnservedCount()
+              << " autoEscalated=" << w.queues->autoEscalatedCount << " endTime=" << sim.getCurrentTime() << "\n";
+}
+
+int main(int argc, char** argv)
+{
+    enableLeakCheck();                                   // T24: Visual Studio reports leaks at exit
+
+    int what = 1; std::string path;
+    if (argc > 1) { path = argv[1]; if (argc > 2) what = argv[2][0] - '0'; }
     else {
-        std::cout << "Input file [t1_sample.txt]: ";
+        std::cout << "What do you want to run?\n  1) Engine test (customer lines)\n  2) Console UI (Silent / Interactive)\n"
+                     "  3) GUI (needs USE_GUI + CMU library)\nChoice [1]: ";
         std::string line; std::getline(std::cin, line);
-        if (!line.empty()) path = line;
+        if (!line.empty()) what = line[0] - '0';
+        std::cout << "Input file [t1_sample.txt]: ";
+        std::getline(std::cin, path);
+        if (path.empty()) path = "t1_sample.txt";
     }
-    std::ifstream in(path.c_str());
-    if (!in.is_open()) {
-        std::cout << "Cannot open '" << path << "'. Put the .txt test files in the project folder "
-            "(the folder that contains the .vcxproj) or type the full path.\n";
+
+    TestWorld w;
+    if (!w.load(path.c_str())) {
+        std::cout << "Cannot open '" << path << "'. Put the .txt test files in the project folder or type the full path.\n";
         std::cout << "Press Enter to close..."; std::cin.get();
         return 1;
     }
-    Config cfg; int n, pay, bag, pe, ps, autoE;
-    in >> n >> pay >> bag >> pe >> ps;
-    cfg.setCounterCount(n); cfg.setDurations(pay, bag, pe, ps);
-    Array<Counter*> counters(n);
-    for (int i = 0; i < n; ++i) {
-        char t; int ot, ba, bd; in >> t >> ot >> ba >> bd;
-        counters.add(new Counter(i + 1, t == 'E' ? EXPRESS_COUNTER : STANDARD_COUNTER, ot, ba, bd));
+
+    Simulator sim(w.cfg, *w.counters, w.events, *w.queues, w.inv, w.tm);
+
+    if (what == 2) {
+        ConsoleUI ui(sim, *w.counters, *w.queues, w.inv, w.tm);
+        ui.askMode();
+        while (!sim.isFinished()) { sim.step(); ui.afterStep(); }
+        ui.onFinish();
     }
-    in >> autoE; cfg.setAutoEscalateAfter(autoE);
-    Inventory inv; int p; in >> p;
-    for (int i = 0; i < p; ++i) { int pid, price, stock; char name[40], cat[40]; in >> pid >> name >> cat >> price >> stock; inv.add(pid, price, stock); }
-    CheckoutQueues queues(counters, cfg); TransactionManager tm(inv); EventList events;
-    World w; w.inv = &inv; w.q = &queues; w.tm = &tm; for (int i = 0; i < 100; ++i) w.byId[i] = NULL;
-    Customer* all[100]; int nAll = 0;
-    int m; in >> m;
-    for (int i = 0; i < m; ++i) {
-        char code; in >> code; int a = 0, b = 0, c = 0, ts; Customer* cu = NULL;
-        if (code == 'C') {
-            char ty; int id, k; in >> ty >> ts >> id >> k;
-            cu = new Customer(id, ts, ty == 'E' ? EXPRESS_CUSTOMER : REGULAR_CUSTOMER);
-            for (int j = 0; j < k; ++j) { in >> cu->lines[j].pid >> cu->lines[j].requested; cu->requestedItems += cu->lines[j].requested; }
-            cu->nLines = k; w.byId[id] = cu; all[nAll++] = cu; a = id;
-        }
-        else if (code == 'L' || code == 'U') { in >> ts >> a; }
-        else if (code == 'A') { char nm[40], ct[40]; in >> ts >> a >> nm >> ct >> b >> c; }
-        else if (code == 'D' || code == 'F') { in >> ts >> a; }
-        else if (code == 'G') { char nm[40]; in >> ts >> nm; }
-        else if (code == 'M') { in >> ts >> a >> b >> c; }
-        else if (code == 'R') { in >> ts >> a >> b; }
-        else if (code == 'O') { char k, o; in >> ts >> k >> o; }
-        else { in >> ts; }                                    // Z
-        events.add(new GenericEvent(w, code, ts, a, b, c, cu));
+#ifdef USE_GUI
+    else if (what == 3) {
+        GuiUI ui(sim, *w.counters, *w.queues, w.inv, w.tm);
+        while (!sim.isFinished()) { sim.step(); ui.afterStep(); }
+        ui.onFinish();
+    }
+#endif
+    else {
+        sim.run();
+        printCustomerLines(w, sim);
     }
 
-    Simulator sim(cfg, counters, events, queues, inv, tm);
-    sim.run();                                                // <-- Eyad's code
-
-    // print served customers sorted by FT, then items, then ID
-    Customer* done[100]; int nd = 0;
-    for (int i = 0; i < nAll; ++i) if (all[i]->state == DONE) done[nd++] = all[i];
-    for (int i = 1; i < nd; ++i) {
-        Customer* x = done[i]; int j = i - 1;
-        while (j >= 0 && (done[j]->ft > x->ft || (done[j]->ft == x->ft && (done[j]->acceptedItems > x->acceptedItems ||
-            (done[j]->acceptedItems == x->acceptedItems && done[j]->id > x->id))))) {
-            done[j + 1] = done[j]; --j;
-        }
-        done[j + 1] = x;
-    }
-    for (int i = 0; i < nd; ++i) {
-        Customer* c = done[i];
-        std::cout << c->ft << " " << c->id << " " << c->checkIn << " " << c->wt << " " << c->st << " "
-            << c->acceptedItems << " " << c->total << " " << (c->undone ? "UNDONE" : "OK") << "\n";
-    }
-    std::cout << "served=" << sim.getDoneCount() << " unserved=" << sim.getUnservedCount()
-        << " autoEscalated=" << queues.autoEscalatedCount << " endTime=" << sim.getCurrentTime() << "\n";
-
-    for (int i = 0; i < nAll; ++i) delete all[i];
-    for (int i = 0; i < counters.size(); ++i) delete counters[i];
-    std::cout << "Press Enter to close..."; std::cin.get();
+    Cleanup::Report r = Cleanup::releaseAll(*w.counters, w.events, w.tm, w.customers, w.inv);   // T24
+    Cleanup::print(r);
+    if (argc <= 1) { std::cout << "Press Enter to close..."; std::cin.get(); }
     return 0;
 }

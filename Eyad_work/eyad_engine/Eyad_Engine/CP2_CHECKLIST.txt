@@ -1,0 +1,20 @@
+CHECKPOINT 2 SUBMISSION CHECKLIST  (from the requirements PDF, page 13)   -- file name: checkpoint2_team16.zip
+-----------------------------------------------------------------------------------------------------------
+[ ] 1. ID.txt  -- names, IDs and e-mails of all members (fill in the <FILL IN> e-mails)
+[ ] 2. Final project code -- source files only, NO executables (.exe/.obj/.pdb/Debug/Release/.vs folders)
+[ ] 3. Ten test inputs with their output files, produced by the REAL program (not by the stand-ins):
+         tests/test01_input.txt + test01_output.txt ... test10
+       Cover at least: out-of-stock products, undo on an empty history, many Express customers,
+       customers leaving, counters on break, escalation (auto + urgent), unserved customers, a late-opening counter.
+[ ] 4. Workload document -- export "Workload Document - Team 16" as PDF or Word. PRINT it and bring it on the discussion day.
+[ ] 5. One zip named after the team: checkpoint2_team16.zip    (python make_cp2_package.py --code ... --tests ... --doc ...)
+
+BEFORE ZIPPING
+[ ] Project compiles with ZERO errors in a clean Rebuild (Release and Debug)
+[ ] First two lines of the sample output are:  13 2 4 0 9 3 90   and   15 1 3 0 12 3 60
+[ ] Stand-in headers and test_engine.cpp are removed; only ONE main() exists
+[ ] No global variables, no STL containers/std::string for project data, no copies of Product/Customer
+[ ] Leak check is clean (enableLeakCheck + Cleanup::releaseAll)
+[ ] Interactive console mode works (it is mandatory, not a bonus)
+[ ] If the GUI is submitted: README says it uses the CMU library; two GUI input files are included; mention it in the workload document
+[ ] Every member can explain their own part and its complexity on the discussion day

@@ -153,19 +153,27 @@ void Simulator::assignCounters()
 
     // ---- Phase B : Regular customers --------------------------------------------
     // Every counter that is STILL available serves the front of ITS OWN queue (FIFO).
+    // Express counters are visited before Standard ones (same rule as Phase A and as the
+    // team report, section 1.4 step 5), so when two counters compete for the last unit of
+    // a product at the same time step the order is deterministic.
     //
     // N6 -- the unserved-customer loop:
     //   "If all lines are rejected, the counter takes the next customer in the same
     //    time step". tryStartService() returns false and the counter is still FREE,
     //    so the while-loop simply pulls the next customer of the queue.
     //    It stops when a customer is really served (counter BUSY) or the queue is empty.
-    for (int i = 0; i < counters.size(); ++i) {
-        Counter* c = counters[i];
-        while (c->isFree()) {
-            Customer* next = NULL;
-            if (!c->getLine().dequeue(next))
-                break;                     // empty queue: the counter stays free
-            tryStartService(c, next);
+    for (int pass = 0; pass < 2; ++pass) {
+        CounterType wanted = (pass == 0) ? EXPRESS_COUNTER : STANDARD_COUNTER;
+        for (int i = 0; i < counters.size(); ++i) {
+            Counter* c = counters[i];
+            if (c->getType() != wanted)
+                continue;
+            while (c->isFree()) {
+                Customer* next = NULL;
+                if (!c->getLine().dequeue(next))
+                    break;                 // empty queue: the counter stays free
+                tryStartService(c, next);
+            }
         }
     }
 }

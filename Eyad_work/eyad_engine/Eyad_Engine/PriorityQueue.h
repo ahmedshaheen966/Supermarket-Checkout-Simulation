@@ -11,6 +11,7 @@ public:
     PriorityQueue(bool (*cmp)(const T&, const T&)) : head(NULL), count(0), before(cmp) {}
     ~PriorityQueue() { T t; while (dequeue(t)) {} }
     bool isEmpty() const { return count == 0; }
+    T itemAt(int i) const { Node* n = head; while (i-- > 0) n = n->next; return n->item; }   // i-th in priority order
     int  getCount() const { return count; }
     bool enqueue(const T& x) {
         Node* n = new Node(x);
