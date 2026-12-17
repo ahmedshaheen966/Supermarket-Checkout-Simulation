@@ -1,0 +1,12 @@
+{
+    "Version": "1.2",
+    "Data": {
+        "Source": "d:\\project_datastructure_team16\\supermarket-checkout-simulation\\eyad_work\\eyad_engine\\stubs\\inventory.h",
+        "ProvidedModule": "",
+        "Includes": [
+            "d:\\project_datastructure_team16\\supermarket-checkout-simulation\\eyad_work\\eyad_engine\\stubs\\customer.h"
+        ],
+        "ImportedModules": [],
+        "ImportedHeaderUnits": []
+    }
+}
